@@ -11,16 +11,30 @@
 | ROS_DOMAIN_ID | 150 |
 | RMW | rmw_fastrtps_cpp |
 
+## 팀원 번호
+| 폴더 | 유선 IP |
+|---|---|
+| member1 | 10.10.0.1 |
+| member2 | 10.10.0.2 |
+| member3 | 10.10.0.3 |
+| member4 | 10.10.0.4 |
+
 ## 폴더 구조
 ```
-cobot3_ws/          ← 저장소 루트
-├── src/            ROS2 패키지 (colcon build, ros2 run)
-│   └── m0609/<이름>/
-├── isaacpjt/       Isaac Sim 스크립트 (빌드 안 함, isaac_python)
-│   └── basic/<이름>/
-├── docs/           팀 규칙 문서
-└── build/ install/ log/   (.gitignore 로 제외)
+cobot3_ws/                  ← 저장소 루트
+├── src/                    ROS2 패키지 (colcon build, ros2 run)
+│   ├── m0609/              이론 기간: 개인 폴더
+│   │   └── member1/ ~ member4/
+│   ├── manipulator_ctrl/   프로젝트 기간: 매니퓰레이터 제어
+│   └── amr_ctrl/           프로젝트 기간: AMR 제어
+├── isaacpjt/               Isaac Sim 스크립트 (빌드 안 함, isaac_python)
+│   └── basic/              이론 기간: 개인 폴더
+│       └── member1/ ~ member4/
+├── docs/                   팀 규칙 문서
+└── build/ install/ log/    (.gitignore 로 제외)
 ```
+- 이론 기간: 자기 번호 폴더에서만 작업한다. 다른 사람 폴더는 건드리지 않는다.
+- 프로젝트 기간: 역할별 폴더(`manipulator_ctrl`, `amr_ctrl`)로 옮겨 작업한다.
 
 ## 터미널 사용 규칙
 - ROS 터미널: `ros_set` → `ros2 run ...`
@@ -31,12 +45,11 @@ cobot3_ws/          ← 저장소 루트
 ```bash
 cd ~/cobot3_ws
 git pull origin main --rebase
-# 내 이름 폴더에서 작업
+# 내 번호 폴더에서 작업
 git add <경로>
 git commit -m "<타입>: <내용>"
 git pull origin main --rebase
 git push
 ```
-- 다른 사람 폴더는 건드리지 않는다.
 - 자세한 규칙: [docs/git-규칙.md](docs/git-규칙.md), [docs/한글_깃허브_규칙.md](docs/한글_깃허브_규칙.md)
 - 기록 규칙: [docs/포트폴리오_규칙.md](docs/포트폴리오_규칙.md)
