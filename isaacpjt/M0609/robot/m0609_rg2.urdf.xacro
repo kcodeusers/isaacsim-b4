@@ -1,28 +1,24 @@
 <?xml version="1.0"?>
-<!-- M0609 + OnRobot RG2 조립 (Isaac Sim 강의: xacro—M0609 + RG2 Gripper 조립) -->
 <robot name="m0609_rg2" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <xacro:arg name="m0609_urdf" default="m0609/urdf/m0609.urdf"/>
-  <xacro:arg name="tcp_offset_z" default="0.185"/>
+ <xacro:arg name="m0609_urdf" default="m0609/urdf/m0609.urdf"/>
+ <xacro:arg name="tcp_offset_z" default="0.185"/>
 
-  <!-- 1) 로봇 팔 -->
-  <xacro:include filename="$(arg m0609_urdf)"/>
+ <xacro:include filename="$(arg m0609_urdf)"/>
 
-  <!-- 2) 그리퍼 매크로 -->
-  <xacro:include filename="rg2/urdf/onrobot_rg2ft_macro.xacro"/>
+ <xacro:include filename="rg2/urdf/onrobot_rg2ft_macro.xacro"/>
+ <xacro:onrobot_rg2ft
+     prefix=""
+     parent="link_6"
+     hw_interface="hardware_interface/PositionJointInterface">
+   <origin xyz="0 0 0" rpy="0 0 0"/>
+ </xacro:onrobot_rg2ft>
 
-  <!-- 3) link_6 끝에 그리퍼 부착 -->
-  <xacro:onrobot_rg2ft prefix="" parent="link_6"
-                       hw_interface="hardware_interface/PositionJointInterface">
-    <origin xyz="0 0 0" rpy="0 0 0"/>
-  </xacro:onrobot_rg2ft>
-
-  <!-- 4) TCP: 손가락 사이 중심점 -->
-  <link name="gripper_center"/>
-  <joint name="link_6-gripper_center" type="fixed">
-    <origin xyz="0 0 $(arg tcp_offset_z)" rpy="0 0 0"/>
-    <parent link="link_6"/>
-    <child link="gripper_center"/>
-  </joint>
+ <link name="gripper_center"/>
+ <joint name="link_6-gripper_center" type="fixed">
+   <origin xyz="0 0 $(arg tcp_offset_z)" rpy="0 0 0"/>
+   <parent link="link_6"/>
+   <child link="gripper_center"/>
+ </joint>
 
 </robot>
