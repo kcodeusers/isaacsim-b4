@@ -14,10 +14,10 @@
 ## 팀원 번호
 | 폴더 | 유선 IP |
 |---|---|
-| member1 | 10.10.0.1 |
-| member2 | 10.10.0.2 |
-| member3 | 10.10.0.3 |
-| member4 | 10.10.0.4 |
+| lsj | 10.10.0.1 |
+| hoyeon | 10.10.0.2 |
+| hbeom (member3) | 10.10.0.3 |
+| <이름4> | 10.10.0.4 |
 
 ## 폴더 구조
 ```
@@ -51,5 +51,6 @@ git commit -m "<타입>: <내용>"
 git pull origin main --rebase
 git push
 ```
+- `build/`, `install/`, `log/` 는 절대 커밋하지 않는다 (`.gitignore` 로 제외됨, add 전 `git status` 확인).
 - 자세한 규칙: [docs/git-규칙.md](docs/git-규칙.md), [docs/한글_깃허브_규칙.md](docs/한글_깃허브_규칙.md)
 - 기록 규칙: [docs/포트폴리오_규칙.md](docs/포트폴리오_규칙.md)
