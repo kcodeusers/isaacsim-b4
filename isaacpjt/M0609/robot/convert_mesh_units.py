@@ -1,49 +1,36 @@
-"""메시 단위를 mm → m 로 변환 (URDF 의 scale="0.001 ..." 을 없애기 위함).
-
-- m0609/meshes/*/*.dae : positions 배열 값과 <matrix> 의 이동 성분(3, 7, 11번)에 0.001 곱함
-- rg2/meshes/*/*.stl   : trimesh 로 읽어 0.001 배 한 뒤 다시 저장
-한 번만 실행할 것 (두 번 돌리면 또 작아짐).
-"""
 import glob
 import re
-
 import trimesh
 
 SCALE = 0.001
 
+# DAE: edit numbers in place, keep the XML structure
+pos_pattern = re.compile(r'(<float_array[^>]*id="[^"]*positions-array"[^>]*>)([^<]*)(</float_array>)')
+mat_pattern = re.compile(r'(<matrix[^>]*>)([^<]*)(</matrix>)')
 
 def fmt(v):
-    return f"{v:.9g}"
+    return f"{v:.7g}"
 
+def scale_positions(m):
+    values = [float(v) * SCALE for v in m.group(2).split()]
+    return m.group(1) + " ".join(fmt(v) for v in values) + m.group(3)
 
-def scale_dae(path):
-    text = open(path, encoding="utf-8").read()
+def scale_matrix(m):
+    values = [float(v) for v in m.group(2).split()]
+    for i in (3, 7, 11):
+        values[i] *= SCALE
+    return m.group(1) + " ".join(fmt(v) for v in values) + m.group(3)
 
-    def pos(m):
-        nums = " ".join(fmt(float(x) * SCALE) for x in m.group(2).split())
-        return m.group(1) + nums + m.group(3)
+for f in glob.glob("m0609/meshes/*/*.dae"):
+    src = open(f, encoding="utf-8").read()
+    out = pos_pattern.sub(scale_positions, src)
+    out = mat_pattern.sub(scale_matrix, out)
+    open(f, "w", encoding="utf-8").write(out)
+    print(f, "scaled")
 
-    text = re.sub(r'(<float_array id="[^"]*positions-array"[^>]*>)([^<]*)(</float_array>)', pos, text)
-
-    def mat(m):
-        v = [float(x) for x in m.group(2).split()]
-        for i in (3, 7, 11):
-            v[i] *= SCALE
-        return m.group(1) + " ".join(fmt(x) for x in v) + m.group(3)
-
-    text = re.sub(r'(<matrix[^>]*>)([^<]*)(</matrix>)', mat, text)
-    open(path, "w", encoding="utf-8").write(text)
-    print(f"{path}")
-
-
-def scale_stl(path):
-    mesh = trimesh.load(path, force="mesh")
+# STL: binary mesh, rescale with trimesh
+for f in glob.glob("rg2/meshes/*/*.stl"):
+    mesh = trimesh.load(f, force="mesh")
     mesh.apply_scale(SCALE)
-    mesh.export(path)
-    print(f"{path} {mesh.extents.round(4)}")
-
-
-for p in sorted(glob.glob("m0609/meshes/*/*.dae")):
-    scale_dae(p)
-for p in sorted(glob.glob("rg2/meshes/*/*.stl")):
-    scale_stl(p)
+    mesh.export(f)
+    print(f, mesh.bounds[1] - mesh.bounds[0])
