@@ -30,6 +30,24 @@ fix: 번호판 OCR 빈 결과 예외 처리
 docs: 실행 방법 README 추가
 ```
 
+### 올리지 않는 파일
+- **`build/`, `install/`, `log/` 는 절대 커밋하지 않는다.** colcon이 자동으로 만드는 파일이라 PC마다 다르고, 올리면 충돌·용량 문제가 생긴다.
+- `__pycache__/`, `*.pyc` 같은 실행 중 생기는 파일도 올리지 않는다.
+- 저장소 루트의 `.gitignore` 에 위 항목을 넣어 둔다.
+  ```
+  build/
+  install/
+  log/
+  __pycache__/
+  *.pyc
+  ```
+- `git add .` 대신 **경로를 지정해서** add 하고, 커밋 전 `git status` 로 위 폴더가 섞이지 않았는지 확인한다.
+- 실수로 올렸다면 파일은 남기고 Git에서만 빼기:
+  ```bash
+  git rm -r --cached build install log
+  git commit -m "chore: 빌드 결과물 추적 제외"
+  ```
+
 ---
 
 ## ★ 기본 루틴 — 커밋하면 무조건 main 가져오기
