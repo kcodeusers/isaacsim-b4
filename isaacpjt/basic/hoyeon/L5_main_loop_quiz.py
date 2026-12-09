@@ -58,12 +58,31 @@ send_goal(goal_deg)
 # ============================================================
 # 3. 메인 루프 (창이 열려 있는 동안 한 프레임씩 진행)
 # ============================================================
-# TODO
+
+# ----- [A] 에러 확인용 (문제 원본: Stop -> Play 하면 TypeError) -----
+# while simulation_app.is_running():
+#     world.step(render=True)
+#     if world.is_playing():
+#         joint_1_deg = np.degrees(robot.get_joint_positions()[arm[0]])
+#         if abs(joint_1_deg - goal_deg) < TOLERANCE_DEG:
+#             print(f"시각 {world.current_time:5.2f} s | joint_1 {joint_1_deg:6.1f} deg, {goal_deg:.0f} deg 도착")
+#             goal_deg = -goal_deg
+#             send_goal(goal_deg)
+
+# ----- [B] 정답 (Stop -> Play 하면 처음부터 다시) -----
+reset_needed = False
 while simulation_app.is_running():
     world.step(render=True)
-    # TODO
+    if world.is_stopped() and not reset_needed:
+        reset_needed = True
     if world.is_playing():
-        # TODO
+        if reset_needed:
+            world.reset()
+            reset_needed = False
+            goal_deg = -45.0
+            send_goal(goal_deg)
+            print("reset 완료: 홈 자세에서 처음부터 다시 시작")
+            continue
         joint_1_deg = np.degrees(robot.get_joint_positions()[arm[0]])
         if abs(joint_1_deg - goal_deg) < TOLERANCE_DEG:
             print(f"시각 {world.current_time:5.2f} s | joint_1 {joint_1_deg:6.1f} deg, {goal_deg:.0f} deg 도착")
