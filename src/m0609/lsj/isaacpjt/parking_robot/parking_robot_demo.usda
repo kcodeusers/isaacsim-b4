@@ -1,0 +1,263 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def PhysicsScene "PhysicsScene" (
+        prepend apiSchemas = ["PhysxSceneAPI"]
+    )
+    {
+        vector3f physics:gravityDirection = (0, 0, -1)
+        float physics:gravityMagnitude = 9.81
+        token physxScene:broadphaseType = "MBP"
+        bool physxScene:enableGPUDynamics = 0
+        uint physxScene:timeStepsPerSecond = 120
+    }
+
+    def "Materials"
+    {
+        def Material "Asphalt" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.75
+            float physics:restitution = 0
+            float physics:staticFriction = 0.85
+        }
+
+        def Material "Tire" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.85
+            float physics:restitution = 0
+            float physics:staticFriction = 0.95
+        }
+    }
+
+    def Cube "Ground" (
+        prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+    )
+    {
+        rel material:binding:physics = </World/Materials/Asphalt>
+        color3f[] primvars:displayColor = [(0.2, 0.23, 0.27)]
+        double size = 1
+        float3 xformOp:scale = (14, 10, 0.16)
+        double3 xformOp:translate = (0, 0, -0.08)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }
+
+    def Xform "TestVehicle" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 1100
+        double3 xformOp:translate = (0, 0, 0.31)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Underbody" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double size = 1
+            float3 xformOp:scale = (3.65, 1.31, 0.112)
+            double3 xformOp:translate = (0, 0, -0.122)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "Body" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(0.09, 0.29, 0.52)]
+            double size = 1
+            float3 xformOp:scale = (4.13, 1.42, 0.43)
+            double3 xformOp:translate = (0, 0, 0.25)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "Cabin" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(0.14, 0.2, 0.28)]
+            double size = 1
+            float3 xformOp:scale = (1.92, 1.26, 0.37)
+            double3 xformOp:translate = (-0.19, 0, 0.65)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cylinder "Tire_frontL" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.205
+            rel material:binding:physics = </World/Materials/Tire>
+            color3f[] primvars:displayColor = [(0.025, 0.028, 0.032)]
+            double radius = 0.31
+            double3 xformOp:translate = (1.36, 0.78, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Rim_frontL"
+        {
+            uniform token axis = "Y"
+            double height = 0.014
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.19
+            double3 xformOp:translate = (1.36, 0.88452, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Tire_frontR" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.205
+            rel material:binding:physics = </World/Materials/Tire>
+            color3f[] primvars:displayColor = [(0.025, 0.028, 0.032)]
+            double radius = 0.31
+            double3 xformOp:translate = (1.36, -0.78, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Rim_frontR"
+        {
+            uniform token axis = "Y"
+            double height = 0.014
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.19
+            double3 xformOp:translate = (1.36, -0.88452, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Tire_rearL" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.205
+            rel material:binding:physics = </World/Materials/Tire>
+            color3f[] primvars:displayColor = [(0.025, 0.028, 0.032)]
+            double radius = 0.31
+            double3 xformOp:translate = (-1.36, 0.78, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Rim_rearL"
+        {
+            uniform token axis = "Y"
+            double height = 0.014
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.19
+            double3 xformOp:translate = (-1.36, 0.88452, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Tire_rearR" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.205
+            rel material:binding:physics = </World/Materials/Tire>
+            color3f[] primvars:displayColor = [(0.025, 0.028, 0.032)]
+            double radius = 0.31
+            double3 xformOp:translate = (-1.36, -0.78, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Rim_rearR"
+        {
+            uniform token axis = "Y"
+            double height = 0.014
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.19
+            double3 xformOp:translate = (-1.36, -0.88452, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "robot_front" (
+        prepend references = @./parking_robot.usda@
+    )
+    {
+        double3 xformOp:translate = (1.36, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        over "Joints"
+        {
+            over "clamp_FL"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+
+            over "clamp_FR"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+
+            over "clamp_RL"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+
+            over "clamp_RR"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+        }
+    }
+
+    def Xform "robot_rear" (
+        prepend references = @./parking_robot.usda@
+    )
+    {
+        double3 xformOp:translate = (-1.36, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        over "Joints"
+        {
+            over "clamp_FL"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+
+            over "clamp_FR"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+
+            over "clamp_RL"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+
+            over "clamp_RR"
+            {
+                float drive:linear:physics:targetPosition = 0.14
+            }
+        }
+    }
+
+    def DomeLight "Ambient"
+    {
+        float inputs:intensity = 450
+    }
+
+    def DistantLight "Sun"
+    {
+        float inputs:intensity = 1600
+        float3 xformOp:rotateXYZ = (25, -33, -35)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+}
+

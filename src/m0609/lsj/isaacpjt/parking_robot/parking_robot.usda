@@ -1,0 +1,557 @@
+#usda 1.0
+(
+    defaultPrim = "ParkingRobot"
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "ParkingRobot"
+{
+    def "Materials"
+    {
+        def Material "Wheel" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.8
+            float physics:restitution = 0
+            float physics:staticFriction = 0.95
+        }
+
+        def Material "Roller" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.13
+            float physics:restitution = 0
+            float physics:staticFriction = 0.18
+        }
+
+        def Material "Skid" (
+            prepend apiSchemas = ["PhysicsMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 0.03
+            float physics:restitution = 0
+            float physics:staticFriction = 0.04
+        }
+    }
+
+    def Xform "chassis" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "PhysicsArticulationRootAPI", "PhysxArticulationAPI"]
+    )
+    {
+        float physics:mass = 110
+        bool physxArticulation:enabledSelfCollisions = 0
+        int physxArticulation:solverPositionIterationCount = 32
+        int physxArticulation:solverVelocityIterationCount = 4
+        double3 xformOp:translate = (0, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Frame" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double size = 1
+            float3 xformOp:scale = (0.74, 0.96, 0.07)
+            double3 xformOp:translate = (0, 0, 0.057)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "UpperCover" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(1, 0.32, 0.035)]
+            double size = 1
+            float3 xformOp:scale = (0.65, 0.88, 0.007)
+            double3 xformOp:translate = (0, 0, 0.0965)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Cube "ServicePanel"
+        {
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double size = 1
+            float3 xformOp:scale = (0.37, 0.39, 0.0004)
+            double3 xformOp:translate = (0, 0, 0.1002)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+
+        def Sphere "Skid_RR" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            rel material:binding:physics = </ParkingRobot/Materials/Skid>
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double radius = 0.022
+            double3 xformOp:translate = (-0.3, -0.39, 0.0225)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "Skid_FR" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            rel material:binding:physics = </ParkingRobot/Materials/Skid>
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double radius = 0.022
+            double3 xformOp:translate = (0.3, -0.39, 0.0225)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "Skid_RL" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            rel material:binding:physics = </ParkingRobot/Materials/Skid>
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double radius = 0.022
+            double3 xformOp:translate = (-0.3, 0.39, 0.0225)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "Skid_FL" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            rel material:binding:physics = </ParkingRobot/Materials/Skid>
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double radius = 0.022
+            double3 xformOp:translate = (0.3, 0.39, 0.0225)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "SensorHousing_Front"
+        {
+            uniform token axis = "Z"
+            double height = 0.025
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double radius = 0.017
+            double3 xformOp:translate = (0.387, 0, 0.068)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Lidar "Lidar_Front"
+        {
+            bool highLod = 0
+            float horizontalFov = 120
+            float horizontalResolution = 1
+            float maxRange = 10
+            float minRange = 0.25
+            float rotationRate = 0
+            float verticalFov = 4
+            float verticalResolution = 4
+            float xformOp:rotateZ = 0
+            double3 xformOp:translate = (0.387, 0, 0.068)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
+        }
+
+        def Cylinder "SensorHousing_Rear"
+        {
+            uniform token axis = "Z"
+            double height = 0.025
+            color3f[] primvars:displayColor = [(0.055, 0.07, 0.085)]
+            double radius = 0.017
+            double3 xformOp:translate = (-0.387, 0, 0.068)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Lidar "Lidar_Rear"
+        {
+            bool highLod = 0
+            float horizontalFov = 120
+            float horizontalResolution = 1
+            float maxRange = 10
+            float minRange = 0.25
+            float rotationRate = 0
+            float verticalFov = 4
+            float verticalResolution = 4
+            float xformOp:rotateZ = 180
+            double3 xformOp:translate = (-0.387, 0, 0.068)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ"]
+        }
+    }
+
+    def Xform "wheel_R" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 3.5
+        double3 xformOp:translate = (0, -0.511, 0.042)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cylinder "Tread" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.053
+            rel material:binding:physics = </ParkingRobot/Materials/Wheel>
+            color3f[] primvars:displayColor = [(0.025, 0.028, 0.032)]
+            double radius = 0.042
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Hub"
+        {
+            uniform token axis = "Y"
+            double height = 0.004
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.026
+            double3 xformOp:translate = (0, -0.028, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def "Joints"
+    {
+        def PhysicsRevoluteJoint "drive_R" (
+            prepend apiSchemas = ["PhysicsDriveAPI:angular"]
+        )
+        {
+            float drive:angular:physics:damping = 0.5
+            float drive:angular:physics:maxForce = 28
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
+            uniform token drive:angular:physics:type = "force"
+            uniform token physics:axis = "Y"
+            rel physics:body0 = </ParkingRobot/chassis>
+            rel physics:body1 = </ParkingRobot/wheel_R>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0, -0.511, 0.042)
+        }
+
+        def PhysicsPrismaticJoint "clamp_RR" (
+            prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+        )
+        {
+            float drive:linear:physics:damping = 4000
+            float drive:linear:physics:maxForce = 5000
+            float drive:linear:physics:stiffness = 150000
+            float drive:linear:physics:targetPosition = 0
+            uniform token drive:linear:physics:type = "force"
+            uniform token physics:axis = "X"
+            rel physics:body0 = </ParkingRobot/chassis>
+            rel physics:body1 = </ParkingRobot/clamp_arm_RR>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (-0.24, -0.48, 0.039)
+            float physics:lowerLimit = 0
+            float physics:upperLimit = 0.14
+        }
+
+        def PhysicsRevoluteJoint "roller_RR"
+        {
+            uniform token physics:axis = "Y"
+            rel physics:body0 = </ParkingRobot/clamp_arm_RR>
+            rel physics:body1 = </ParkingRobot/roller_RR>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0, -0.3, 0)
+        }
+
+        def PhysicsPrismaticJoint "clamp_FR" (
+            prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+        )
+        {
+            float drive:linear:physics:damping = 4000
+            float drive:linear:physics:maxForce = 5000
+            float drive:linear:physics:stiffness = 150000
+            float drive:linear:physics:targetPosition = 0
+            uniform token drive:linear:physics:type = "force"
+            uniform token physics:axis = "X"
+            rel physics:body0 = </ParkingRobot/chassis>
+            rel physics:body1 = </ParkingRobot/clamp_arm_FR>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0.24, -0.48, 0.039)
+            quatf physics:localRot0 = (0, 0, 0, 1)
+            quatf physics:localRot1 = (0, 0, 0, 1)
+            float physics:lowerLimit = 0
+            float physics:upperLimit = 0.14
+        }
+
+        def PhysicsRevoluteJoint "roller_FR"
+        {
+            uniform token physics:axis = "Y"
+            rel physics:body0 = </ParkingRobot/clamp_arm_FR>
+            rel physics:body1 = </ParkingRobot/roller_FR>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0, -0.3, 0)
+        }
+
+        def PhysicsRevoluteJoint "drive_L" (
+            prepend apiSchemas = ["PhysicsDriveAPI:angular"]
+        )
+        {
+            float drive:angular:physics:damping = 0.5
+            float drive:angular:physics:maxForce = 28
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
+            uniform token drive:angular:physics:type = "force"
+            uniform token physics:axis = "Y"
+            rel physics:body0 = </ParkingRobot/chassis>
+            rel physics:body1 = </ParkingRobot/wheel_L>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0, 0.511, 0.042)
+        }
+
+        def PhysicsPrismaticJoint "clamp_RL" (
+            prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+        )
+        {
+            float drive:linear:physics:damping = 4000
+            float drive:linear:physics:maxForce = 5000
+            float drive:linear:physics:stiffness = 150000
+            float drive:linear:physics:targetPosition = 0
+            uniform token drive:linear:physics:type = "force"
+            uniform token physics:axis = "X"
+            rel physics:body0 = </ParkingRobot/chassis>
+            rel physics:body1 = </ParkingRobot/clamp_arm_RL>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (-0.24, 0.48, 0.039)
+            float physics:lowerLimit = 0
+            float physics:upperLimit = 0.14
+        }
+
+        def PhysicsRevoluteJoint "roller_RL"
+        {
+            uniform token physics:axis = "Y"
+            rel physics:body0 = </ParkingRobot/clamp_arm_RL>
+            rel physics:body1 = </ParkingRobot/roller_RL>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0, 0.3, 0)
+        }
+
+        def PhysicsPrismaticJoint "clamp_FL" (
+            prepend apiSchemas = ["PhysicsDriveAPI:linear"]
+        )
+        {
+            float drive:linear:physics:damping = 4000
+            float drive:linear:physics:maxForce = 5000
+            float drive:linear:physics:stiffness = 150000
+            float drive:linear:physics:targetPosition = 0
+            uniform token drive:linear:physics:type = "force"
+            uniform token physics:axis = "X"
+            rel physics:body0 = </ParkingRobot/chassis>
+            rel physics:body1 = </ParkingRobot/clamp_arm_FL>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0.24, 0.48, 0.039)
+            quatf physics:localRot0 = (0, 0, 0, 1)
+            quatf physics:localRot1 = (0, 0, 0, 1)
+            float physics:lowerLimit = 0
+            float physics:upperLimit = 0.14
+        }
+
+        def PhysicsRevoluteJoint "roller_FL"
+        {
+            uniform token physics:axis = "Y"
+            rel physics:body0 = </ParkingRobot/clamp_arm_FL>
+            rel physics:body1 = </ParkingRobot/roller_FL>
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (0, 0.3, 0)
+        }
+    }
+
+    def Xform "clamp_arm_RR" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 5
+        double3 xformOp:translate = (-0.24, -0.48, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Beam" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(1, 0.32, 0.035)]
+            double size = 1
+            float3 xformOp:scale = (0.075, 0.2, 0.047)
+            double3 xformOp:translate = (0, -0.09, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+    }
+
+    def Xform "roller_RR" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 2.5
+        double3 xformOp:translate = (-0.24, -0.78, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cylinder "Drum" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.23
+            rel material:binding:physics = </ParkingRobot/Materials/Roller>
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.033
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "clamp_arm_FR" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 5
+        double3 xformOp:translate = (0.24, -0.48, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Beam" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(1, 0.32, 0.035)]
+            double size = 1
+            float3 xformOp:scale = (0.075, 0.2, 0.047)
+            double3 xformOp:translate = (0, -0.09, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+    }
+
+    def Xform "roller_FR" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 2.5
+        double3 xformOp:translate = (0.24, -0.78, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cylinder "Drum" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.23
+            rel material:binding:physics = </ParkingRobot/Materials/Roller>
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.033
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "wheel_L" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 3.5
+        double3 xformOp:translate = (0, 0.511, 0.042)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cylinder "Tread" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.053
+            rel material:binding:physics = </ParkingRobot/Materials/Wheel>
+            color3f[] primvars:displayColor = [(0.025, 0.028, 0.032)]
+            double radius = 0.042
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Cylinder "Hub"
+        {
+            uniform token axis = "Y"
+            double height = 0.004
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.026
+            double3 xformOp:translate = (0, 0.028, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "clamp_arm_RL" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 5
+        double3 xformOp:translate = (-0.24, 0.48, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Beam" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(1, 0.32, 0.035)]
+            double size = 1
+            float3 xformOp:scale = (0.075, 0.2, 0.047)
+            double3 xformOp:translate = (0, 0.09, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+    }
+
+    def Xform "roller_RL" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 2.5
+        double3 xformOp:translate = (-0.24, 0.78, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cylinder "Drum" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.23
+            rel material:binding:physics = </ParkingRobot/Materials/Roller>
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.033
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Xform "clamp_arm_FL" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 5
+        double3 xformOp:translate = (0.24, 0.48, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cube "Beam" (
+            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        )
+        {
+            color3f[] primvars:displayColor = [(1, 0.32, 0.035)]
+            double size = 1
+            float3 xformOp:scale = (0.075, 0.2, 0.047)
+            double3 xformOp:translate = (0, 0.09, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+        }
+    }
+
+    def Xform "roller_FL" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        float physics:mass = 2.5
+        double3 xformOp:translate = (0.24, 0.78, 0.039)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        def Cylinder "Drum" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            uniform token axis = "Y"
+            double height = 0.23
+            rel material:binding:physics = </ParkingRobot/Materials/Roller>
+            color3f[] primvars:displayColor = [(0.47, 0.55, 0.6)]
+            double radius = 0.033
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+}
+
