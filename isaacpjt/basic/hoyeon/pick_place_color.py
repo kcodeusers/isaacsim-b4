@@ -6,11 +6,12 @@
     cd ~/cobot3_ws/isaacpjt/M0609/color_sorting
     isaac_python pick_place_color.py
 
-하는 일:
-    1) 파랑/초록 큐브 2개 중 하나를 랜덤으로 골라 pick 영역의 랜덤 위치로 옮긴다
-    2) 큐브 위로 가서 손목 카메라(D455) 영상을 /rgb (sensor_msgs/Image) 로 발행한다
-    3) PC B 가 보낸 /color_id (std_msgs/Int32, 파랑=1 초록=2) 를 받는다
-    4) 큐브를 집어 같은 색 마커 위에 내려놓고 홈으로 돌아온 뒤 다음 라운드
+하는 일 (라운드마다 반복):
+    1) 파랑/초록 큐브 중 하나가 pick 영역의 랜덤 위치(x, y)에 나타난다
+    2) 홈 자세의 손목 카메라(D455) 영상을 /rgb (sensor_msgs/Image) 로 계속 발행한다
+    3) PC B 가 보낸 /color_id (std_msgs/Int32, 파랑=1 초록=2, 0=미감지) 로 색을 확정한다
+    4) 큐브 위치로 가서 집고, 같은 색 마커 위에 내려놓고, 홈으로 돌아온다
+       (놓은 큐브는 마커 위에 그대로 남고, 다음 큐브가 나타난다)
 """
 
 from pathlib import Path
@@ -55,49 +56,56 @@ ROBOT_USD = Path(__file__).resolve().parents[1] / "robot" / "m0609_rg2_d455.usd"
 ROBOT_PRIM = "/World/m0609_rg2_d455"
 ARM_JOINTS = ["joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6"]
 
-# 팔 자세 (deg). L7 에서 쓴 자세: 로봇에서 0.45 m 떨어진 바닥의 큐브를 위에서 집는다
-#   joint_1 만 바꾸면 같은 0.45 m 거리의 다른 방향으로 간다 (+ 는 y+ 쪽, - 는 y- 쪽)
-HOME_DEG = [0, 0, 90, 0, 90, 0]
-ABOVE_DEG = [0, 12, 83, 0, 85, 0]   # 큐브 위 (그리퍼 끝이 바닥에서 약 0.2 m). 여기서 색을 본다
-PICK_DEG = [0, 18, 101, 0, 61, 0]   # 큐브를 집는/놓는 높이
-REACH = 0.45                        # 위 자세로 닿는 거리 (m)
+# 팔 자세: 홈 자세 + "그리퍼가 바로 아래를 보는" 자세를 (x, y, 높이) 로 계산한다 (아래 arm_pose_for)
+HOME_DEG = [0, 0, 90, 0, 90, 0]   # 이 자세에서 손목 카메라로 pick 영역을 본다
+ABOVE_Z = 0.20                    # 큐브 위 자세에서 그리퍼 끝 높이 (m)
 
 CUBE_SIZE = 0.0515
-CUBE_Z = CUBE_SIZE / 2
+CUBE_Z = CUBE_SIZE / 2            # 큐브를 집고/놓는 그리퍼 끝 높이 = 큐브 중심 높이
 
-# pick 영역: 로봇 정면에서 거리 0.45 m, 방향 -25 ~ +25 deg 사이 랜덤
-PICK_YAW_RANGE_DEG = (-25.0, 25.0)
+# pick 영역: 큐브가 나타나는 범위 (m). 홈 자세 손목 카메라에 보이는 로봇 앞쪽
+PICK_X_RANGE = (0.38, 0.52)
+PICK_Y_RANGE = (-0.12, 0.12)
 
-# 색상 번호 (PC B 와 약속): 파랑=1, 초록=2
+# 색상 번호 (PC B 와 약속): 파랑=1, 초록=2 (0 = 미감지)
 BLUE, GREEN = 1, 2
 COLOR_NAME = {BLUE: "파랑", GREEN: "초록"}
 COLOR_RGB = {BLUE: np.array([0.0, 0.0, 1.0]), GREEN: np.array([0.0, 1.0, 0.0])}
 
-# 마커(놓을 자리): 같은 0.45 m 거리, 파랑은 +60 deg, 초록은 -60 deg
-MARKER_YAW_DEG = {BLUE: 60.0, GREEN: -60.0}
+# 마커(놓을 자리) 위치 (x, y)
+MARKER_XY = {BLUE: (0.30, 0.40), GREEN: (0.30, -0.40)}
 MARKER_SIZE = 0.08
 
-# 대기 자리: 고르지 않은 큐브는 로봇 뒤쪽에 둔다 (손목 카메라에 안 보이게)
-PARK_POSITION = {BLUE: np.array([-0.35, 0.35, CUBE_Z]), GREEN: np.array([-0.35, -0.35, CUBE_Z])}
+# 대기 자리: 아직 안 나온 큐브는 멀리 둔다 (카메라에 안 보이게)
+PARK_POSITION = {BLUE: np.array([-1.0, 0.5, CUBE_Z]), GREEN: np.array([-1.0, -0.5, CUBE_Z])}
+
+# M0609 치수 (m, URDF 값). 그리퍼 길이는 L7 자세(ABOVE/PICK)가 0.45 m 에 닿도록 맞춘 값
+SHOULDER_Z = 0.1345   # 바닥 ~ joint_2
+LINK_2 = 0.411        # joint_2 ~ joint_3
+LINK_3 = 0.368        # joint_3 ~ joint_5
+TOOL = 0.321          # joint_5 ~ 그리퍼 끝 (그리퍼가 아래를 볼 때)
 
 TOLERANCE_DEG = 1.0      # 팔 관절 6개가 모두 이만큼 안이면 "도착"
 GRIPPER_FRAMES = 60      # 그리퍼 단계는 이만큼(1 초) 기다린 뒤 다음 단계
-COLOR_SETTLE_FRAMES = 20 # 큐브 위에 도착하고 이만큼 기다린 뒤부터 받은 색만 믿는다 (이동 중 영상 무시)
-COLOR_CONFIRM = 3        # 같은 색을 연속 이만큼 받으면 확정
-COLOR_WARN_FRAMES = 300  # 이만큼(5 초) 색을 못 받으면 안내 출력
-ROUNDS = 6               # 몇 라운드 할지 (0 이면 창을 닫을 때까지 계속)
+COLOR_SETTLE_FRAMES = 20 # 큐브가 나타나고 이만큼 기다린 뒤부터 받은 색만 믿는다 (이전 영상 무시)
+COLOR_WINDOW = 10        # 최근 이만큼 받은 값 중에서
+COLOR_CONFIRM = 7        # 같은 색이 이만큼 이상이면 확정 (마커 위 큐브가 같이 보여도 흔들리지 않게)
+COLOR_LOOK_FRAMES = 180  # 홈에서 이만큼(3 초) 동안 색이 확정되지 않으면 큐브 위로 가서 가까이 본다
+COLOR_WARN_FRAMES = 300  # 이만큼(5 초)마다 "기다리는 중" 안내 출력
+ROUNDS = 6               # 몇 개 옮길지 (0 이면 창을 닫을 때까지 계속)
 
-CAMERA_PRIM = None              # None 이면 로봇 USD 안에서 카메라 prim 을 자동으로 찾는다. 틀리면 직접 경로를 넣기
-CAMERA_RESOLUTION = (320, 240)  # 네트워크로 보내므로 작게
+# 손목 카메라: 로봇 USD 안 RealSense D455 의 컬러 카메라 (m0609_rg2_d455.usd 에서 확인한 경로)
+CAMERA_PRIM = f"{ROBOT_PRIM}/angle_bracket/realsense_d455/RSD455/Camera_OmniVision_OV9782_Color"
+CAMERA_RESOLUTION = (640, 480)
 PUBLISH_EVERY = 6               # 6 프레임마다 = 약 10 Hz 로 /rgb 발행
 
 # 단계 목록: (이름, 종류, 값)
 #   "arm"     : 값 = 자세 이름. 팔 6개가 도착하면 다음 단계
-#   "color"   : PC B 의 /color_id 를 기다린다. 색이 확정되면 놓을 마커를 정하고 다음 단계
+#   "color"   : 홈 자세에서 PC B 의 /color_id 를 기다린다. 색이 확정되면 놓을 마커를 정하고 다음 단계
 #   "gripper" : 값 = "open" / "close". GRIPPER_FRAMES 가 지나면 다음 단계
 STEPS = [
-    ("큐브 위로", "arm", "above_pick"),
     ("색상 감지", "color", None),
+    ("큐브 위로", "arm", "above_pick"),
     ("내려가기", "arm", "pick"),
     ("그리퍼 닫기", "gripper", "close"),
     ("들어 올리기", "arm", "above_pick"),
@@ -109,17 +117,23 @@ STEPS = [
 ]
 
 
-def with_yaw(base_deg, yaw_deg):
-    """자세 base_deg 에서 joint_1 만 yaw_deg 로 바꾼 자세"""
-    pose = list(base_deg)
-    pose[0] = yaw_deg
-    return pose
-
-
-def polar(yaw_deg, z):
-    """로봇(원점)에서 거리 REACH, 방향 yaw_deg 인 점"""
-    yaw = np.radians(yaw_deg)
-    return np.array([REACH * np.cos(yaw), REACH * np.sin(yaw), z])
+def arm_pose_for(x, y, z):
+    """그리퍼 끝을 (x, y, z) 에 두고 바로 아래를 보게 하는 팔 관절 6개 (deg)
+    joint_1 로 방향을 맞추고, joint_2/3 은 두 링크 삼각형으로 풀고, joint_5 로 그리퍼를 수직으로 세운다
+    (검산: (0.45, 0, 0.026) -> [0, 18, 101, 0, 61, 0], (0.45, 0, 0.183) -> [0, 12, 83, 0, 85, 0] = L7 자세)"""
+    j1 = np.degrees(np.arctan2(y, x))
+    r = np.hypot(x, y)
+    dz = z + TOOL - SHOULDER_Z                 # joint_2 에서 본 손목(joint_5) 높이
+    dist = np.hypot(r, dz)
+    if not abs(LINK_2 - LINK_3) < dist < LINK_2 + LINK_3:
+        raise ValueError(f"닿을 수 없는 위치: ({x:.2f}, {y:.2f}, {z:.2f})")
+    toward = np.arctan2(r, dz)                 # 손목 방향 (수직에서 잰 각)
+    inner = np.arccos((LINK_2**2 + dist**2 - LINK_3**2) / (2 * LINK_2 * dist))
+    t2 = toward - inner                        # 팔꿈치가 위로 가는 해
+    t23 = np.arctan2(r - LINK_2 * np.sin(t2), dz - LINK_2 * np.cos(t2))
+    j2, j3 = np.degrees(t2), np.degrees(t23 - t2)
+    j5 = 180.0 - j2 - j3                       # 그리퍼가 바로 아래를 보게
+    return [j1, j2, j3, 0.0, j5, 0.0]
 
 
 def yaw_quat(yaw_deg):
@@ -135,7 +149,8 @@ class ColorSortTask(BaseTask):
     def __init__(self, name):
         super().__init__(name)
         self._rng = np.random.default_rng()
-        self.true_color = None  # 이번 라운드에 실제로 놓인 큐브 색 (검증 출력용. 로봇은 이 값을 쓰지 않는다)
+        self._order = []        # 이번에 나올 큐브 색 순서 (파랑/초록을 섞어서 하나씩)
+        self.true_color = None  # 이번 라운드에 실제로 나온 큐브 색 (검증 출력용. 로봇은 이 값을 쓰지 않는다)
 
     def set_up_scene(self, scene):
         super().set_up_scene(scene)
@@ -180,8 +195,7 @@ class ColorSortTask(BaseTask):
                 VisualCuboid(
                     prim_path=f"/World/{prim_name}",
                     name=prim_name.lower(),
-                    position=polar(MARKER_YAW_DEG[color], 0.001),
-                    orientation=yaw_quat(MARKER_YAW_DEG[color]),
+                    position=np.array([*MARKER_XY[color], 0.001]),
                     scale=np.array([MARKER_SIZE, MARKER_SIZE, 0.002]),
                     size=1.0,
                     color=COLOR_RGB[color],
@@ -196,21 +210,23 @@ class ColorSortTask(BaseTask):
         self._robot.set_joint_positions(home)
         self._robot.gripper.set_joint_positions(self._robot.gripper.joint_opened_positions)
         self.true_color = None
+        self._order = []
 
     def spawn_random(self):
-        """큐브 하나를 랜덤으로 골라 pick 영역 랜덤 위치로, 다른 하나는 대기 자리로. 집을 방향(deg)을 돌려준다"""
-        color = int(self._rng.choice([BLUE, GREEN]))
-        yaw_deg = float(self._rng.uniform(*PICK_YAW_RANGE_DEG))
-        for c, cube in self._cubes.items():
-            if c == color:
-                # 그리퍼가 joint_1 과 함께 돌아가므로 큐브도 같은 방향으로 돌려 놓아야 반듯하게 잡힌다
-                cube.set_world_pose(position=polar(yaw_deg, CUBE_Z), orientation=yaw_quat(yaw_deg))
-            else:
-                cube.set_world_pose(position=PARK_POSITION[c], orientation=np.array([1.0, 0.0, 0.0, 0.0]))
-            cube.set_linear_velocity(np.zeros(3))
-            cube.set_angular_velocity(np.zeros(3))
+        """다음 큐브를 pick 영역의 랜덤 위치에 나타나게 한다. 그 위치 (x, y) 를 돌려준다
+        파랑/초록 순서는 랜덤. 둘 다 한 번씩 나오면 다시 섞는다 (마커에 놓인 큐브를 다시 가져온다)"""
+        if not self._order:
+            self._order = [int(c) for c in self._rng.permutation([BLUE, GREEN])]
+        color = self._order.pop(0)
+        x = float(self._rng.uniform(*PICK_X_RANGE))
+        y = float(self._rng.uniform(*PICK_Y_RANGE))
+        # 그리퍼는 joint_1 방향으로 돌아가 있으므로, 큐브도 로봇을 향하게 돌려 놓아야 반듯하게 잡힌다
+        cube = self._cubes[color]
+        cube.set_world_pose(position=np.array([x, y, CUBE_Z]), orientation=yaw_quat(np.degrees(np.arctan2(y, x))))
+        cube.set_linear_velocity(np.zeros(3))
+        cube.set_angular_velocity(np.zeros(3))
         self.true_color = color
-        return yaw_deg
+        return x, y
 
     def get_observations(self):
         obs = {self._robot.name: {"joint_positions": self._robot.get_joint_positions()}}
@@ -229,23 +245,23 @@ class ColorSortTask(BaseTask):
 # (나) ROS: /color_id 받기
 # ------------------------------------------------------------
 class ColorListener:
-    """/color_id 로 받은 색을 모아 두고, 같은 색이 연속 COLOR_CONFIRM 번이면 확정한다"""
+    """/color_id 로 받은 값을 모아 두고, 최근 COLOR_WINDOW 개 중 같은 색이 COLOR_CONFIRM 개 이상이면 확정한다"""
 
     def __init__(self, node):
         self._history = []
         node.create_subscription(Int32, "/color_id", self._on_color, 10)
 
     def _on_color(self, msg):
-        if msg.data in (BLUE, GREEN):
-            self._history.append(int(msg.data))
-            self._history = self._history[-COLOR_CONFIRM:]
+        self._history.append(int(msg.data))  # 0(미감지)도 넣는다: 안 보이면 확정되지 않게
+        self._history = self._history[-COLOR_WINDOW:]
 
     def clear(self):
         self._history = []
 
     def confirmed(self):
-        if len(self._history) == COLOR_CONFIRM and len(set(self._history)) == 1:
-            return self._history[0]
+        for color in (BLUE, GREEN):
+            if self._history.count(color) >= COLOR_CONFIRM:
+                return color
         return None
 
 
@@ -263,27 +279,24 @@ class PickPlaceFSM(BaseController):
     def reset(self):
         self.step = len(STEPS)  # 라운드를 시작하기 전에는 "끝난" 상태
         self._step_frames = 0
-        self.pick_yaw = 0.0
+        self.pick_xy = (0.0, 0.0)
         self.color = None       # PC B 가 알려 준 색 (확정된 값)
 
-    def start_round(self, pick_yaw_deg):
+    def start_round(self, pick_xy):
         self.step = 0
         self._step_frames = 0
-        self.pick_yaw = pick_yaw_deg
+        self.pick_xy = pick_xy
         self.color = None
 
     def is_done(self):
         return self.step >= len(STEPS)
 
     def _pose(self, pose_name):
-        place_yaw = MARKER_YAW_DEG[self.color] if self.color else 0.0
-        return {
-            "home": HOME_DEG,
-            "above_pick": with_yaw(ABOVE_DEG, self.pick_yaw),
-            "pick": with_yaw(PICK_DEG, self.pick_yaw),
-            "above_place": with_yaw(ABOVE_DEG, place_yaw),
-            "place": with_yaw(PICK_DEG, place_yaw),
-        }[pose_name]
+        if pose_name == "home":
+            return HOME_DEG
+        x, y = self.pick_xy if pose_name.endswith("pick") else MARKER_XY[self.color]
+        z = ABOVE_Z if pose_name.startswith("above") else CUBE_Z
+        return arm_pose_for(x, y, z)
 
     def forward(self, current_arm):
         if self.is_done():
@@ -299,8 +312,13 @@ class PickPlaceFSM(BaseController):
         elif kind == "gripper":
             action = self._gripper.forward(action=value)
             finished = self._step_frames >= GRIPPER_FRAMES
-        else:  # "color": 팔은 큐브 위에 멈춘 채로 PC B 의 답을 기다린다 (새 명령 없음)
+        else:  # "color": 홈 자세에서 PC B 의 답을 기다린다
             finished = False
+            if self._step_frames == COLOR_LOOK_FRAMES:
+                print("  ... 홈에서 색이 확정되지 않아 큐브 위로 가서 봅니다")
+            if self._step_frames >= COLOR_LOOK_FRAMES:  # 안 보이면 큐브 위로 가서 가까이 본다
+                goal = self._pose("above_pick")
+                action = ArticulationAction(joint_positions=np.radians(goal), joint_indices=self._arm_indices)
             if self._step_frames == COLOR_SETTLE_FRAMES:
                 self._listener.clear()  # 여기부터 받은 색만 믿는다
             elif self._step_frames > COLOR_SETTLE_FRAMES:
@@ -364,7 +382,8 @@ robot = world.scene.get_object(robot_name)
 arm = [robot.get_dof_index(name) for name in ARM_JOINTS]
 finger = robot.get_dof_index("finger_joint")
 
-camera_path = CAMERA_PRIM or find_camera_prim()
+stage = omni.usd.get_context().get_stage()
+camera_path = CAMERA_PRIM if stage.GetPrimAtPath(CAMERA_PRIM).IsValid() else find_camera_prim()
 print("손목 카메라:", camera_path)
 camera = Camera(prim_path=camera_path, resolution=CAMERA_RESOLUTION)
 camera.initialize()
@@ -383,9 +402,9 @@ correct = 0
 def start_round():
     global round_no
     round_no += 1
-    yaw = task.spawn_random()
-    controller.start_round(yaw)
-    print(f"\n=== 라운드 {round_no} | 큐브 방향 {yaw:5.1f} deg (실제 색: {COLOR_NAME[task.true_color]}) ===")
+    x, y = task.spawn_random()
+    controller.start_round((x, y))
+    print(f"\n=== 라운드 {round_no} | 큐브 등장 x {x:5.2f} y {y:5.2f} m (실제 색: {COLOR_NAME[task.true_color]}) ===")
 
 
 start_round()
