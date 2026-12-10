@@ -3,9 +3,8 @@
 위치: ~/cobot3_ws/src/m0609/m0609/m0609_color_detector.py
 실행: ros2 run m0609 m0609_color_detector
 
-/rgb (sensor_msgs/Image) 를 받아 HSV 로 파랑/초록 픽셀을 세고,
-더 많은 쪽 색을 /color_id (std_msgs/Int32) 로 발행한다. 파랑=1, 초록=2
-(어느 색도 충분히 안 보이면 발행하지 않는다)
+/rgb (sensor_msgs/Image) 를 받아 HSV 로 파랑/초록 픽셀 면적을 세고,
+더 넓은 쪽 색을 /color_id (std_msgs/Int32) 로 발행한다. 파랑=1, 초록=2, 둘 다 안 보이면 0 (미감지)
 """
 
 import cv2
@@ -15,17 +14,18 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
-BLUE, GREEN = 1, 2
-COLOR_NAME = {BLUE: "blue", GREEN: "green"}
+NONE, BLUE, GREEN = 0, 1, 2
+COLOR_NAME = {NONE: "NONE", BLUE: "BLUE", GREEN: "GREEN"}
+COLOR_LOG = {NONE: "0 (미감지)", BLUE: "1 (파랑 →Place 1)", GREEN: "2 (초록 →Place 2)"}
+TEXT_BGR = {NONE: (200, 200, 200), BLUE: (255, 0, 0), GREEN: (0, 200, 0)}
 
 # OpenCV HSV 범위 (H: 0~179, S: 0~255, V: 0~255)
-# 바닥(회청색)이 파랑으로 잡히지 않게 채도(S) 하한을 높게 둔다
+# 바닥·로봇(흰색/회색)이 잡히지 않게 채도(S) 하한을 둔다
 HSV_RANGES = {
-    BLUE: (np.array([100, 170, 40]), np.array([130, 255, 255])),
-    GREEN: (np.array([40, 170, 40]), np.array([80, 255, 255])),
+    BLUE: (np.array([100, 120, 40]), np.array([130, 255, 255])),
+    GREEN: (np.array([40, 120, 40]), np.array([80, 255, 255])),
 }
-ROI_RATIO = 0.6      # 영상 가운데 60% 영역만 본다 (가장자리의 마커가 섞이지 않게)
-MIN_PIXELS = 200     # 이보다 적으면 "안 보임"
+MIN_PIXELS = 200     # 이보다 좁으면 "안 보임"
 SHOW_WINDOW = True   # 감지 결과 창 띄우기 (화면 없는 PC 면 False)
 
 
@@ -45,24 +45,20 @@ def image_to_bgr(msg):
 
 
 def detect_color(bgr):
-    """(색 번호 또는 None, {색: 픽셀 수}, {색: 마스크}) 를 돌려준다"""
-    h, w = bgr.shape[:2]
-    my, mx = int(h * (1 - ROI_RATIO) / 2), int(w * (1 - ROI_RATIO) / 2)
-    roi = bgr[my : h - my, mx : w - mx]
-    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    masks = {c: cv2.inRange(hsv, low, high) for c, (low, high) in HSV_RANGES.items()}
-    counts = {c: int(cv2.countNonZero(m)) for c, m in masks.items()}
-    best = max(counts, key=counts.get)
-    return (best if counts[best] >= MIN_PIXELS else None), counts, masks
+    """(색 번호, {색: 면적(px)}) 를 돌려준다. 안 보이면 색 번호 0"""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    areas = {c: int(cv2.countNonZero(cv2.inRange(hsv, low, high))) for c, (low, high) in HSV_RANGES.items()}
+    best = max(areas, key=areas.get)
+    return (best if areas[best] >= MIN_PIXELS else NONE), areas
 
 
 class ColorDetector(Node):
     def __init__(self):
-        super().__init__("m0609_color_detector")
+        super().__init__("color_detector_node")
         self.create_subscription(Image, "/rgb", self.on_image, 10)
         self.pub = self.create_publisher(Int32, "/color_id", 10)
         self.last_color = None
-        self.get_logger().info("색상 감지 노드 시작: /rgb -> /color_id (blue=1, green=2)")
+        self.get_logger().info("색상 감지 노드 시작: /rgb -> /color_id (파랑=1, 초록=2, 미감지=0)")
 
     def on_image(self, msg):
         try:
@@ -70,31 +66,21 @@ class ColorDetector(Node):
         except ValueError as e:
             self.get_logger().warn(str(e))
             return
-        color, counts, masks = detect_color(bgr)
+        color, areas = detect_color(bgr)
+        self.pub.publish(Int32(data=color))
 
-        if color is not None:
-            self.pub.publish(Int32(data=color))
-        if color != self.last_color:  # 바뀔 때만 로그
-            name = COLOR_NAME.get(color, "none")
+        if color != self.last_color:  # 결과가 바뀔 때만 로그
             self.get_logger().info(
-                f"color_id={color or 0} ({name}) | blue {counts[BLUE]} px, green {counts[GREEN]} px"
+                f"color_id = {COLOR_LOG[color]}  blue_area={areas[BLUE]}  green_area={areas[GREEN]}"
             )
             self.last_color = color
 
         if SHOW_WINDOW:
-            self.show(bgr, color, masks)
-
-    def show(self, bgr, color, masks):
-        h, w = bgr.shape[:2]
-        my, mx = int(h * (1 - ROI_RATIO) / 2), int(w * (1 - ROI_RATIO) / 2)
-        view = bgr.copy()
-        if color is not None:
-            view[my : h - my, mx : w - mx][masks[color] > 0] = (0, 0, 255)  # 감지된 픽셀을 빨갛게
-        cv2.rectangle(view, (mx, my), (w - mx, h - my), (255, 255, 255), 1)
-        text = f"color_id={color or 0} {COLOR_NAME.get(color, 'none')}"
-        cv2.putText(view, text, (5, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
-        cv2.imshow("m0609_color_detector", view)
-        cv2.waitKey(1)
+            view = bgr.copy()
+            cv2.putText(view, f"color_id = {color}  {COLOR_NAME[color]}" + (f" (id={color})" if color else ""),
+                        (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, TEXT_BGR[color], 2)
+            cv2.imshow("color_detector", view)
+            cv2.waitKey(1)
 
 
 def main(args=None):
