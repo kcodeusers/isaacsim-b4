@@ -1,0 +1,55 @@
+digraph G {
+  graph [rankdir=TB, fontname="Noto Sans CJK KR", nodesep=0.35, ranksep=0.32, pad=0.3, bgcolor="white",
+         label="m0609_color_detector 처리 흐름 (PC B)", labelloc=t, fontsize=20];
+  node  [fontname="Noto Sans CJK KR", fontsize=12, shape=box, style="rounded,filled", fillcolor="#F4F6F8", color="#5B6770"];
+  edge  [fontname="Noto Sans CJK KR", fontsize=11, color="#5B6770"];
+
+  start [label="노드 시작\nrclpy.init → ColorDetector", shape=oval, fillcolor="#DDE8F3"];
+  params [label="파라미터 읽기\nimage_topic=rgb · result_topic=color_id\nmin_area=1500 · roi=0.8 · show=false"];
+  io [label="구독 /rgb (sensor_msgs/Image, best effort)\n발행 /color_id (std_msgs/Int32)"];
+  wait [label="영상 기다리기 (rclpy.spin)", shape=oval, fillcolor="#DDE8F3"];
+
+  enc [label="인코딩 지원?\nrgb8 · bgr8 · rgba8 · bgra8", shape=diamond, fillcolor="#FFF4D6", color="#B58A00"];
+  warn [label="경고 로그 (5초에 1번)\n이 프레임 버림", fillcolor="#FBE3E3", color="#B03A3A"];
+  bgr [label="BGR 배열로 변환\n(step 패딩 제거, numpy)"];
+  roi [label="가운데 ROI 자르기 (80%)\n가장자리의 마커·로봇 무시"];
+  hsv [label="HSV 변환"];
+
+  subgraph cluster_c {
+    label="색마다 (파랑 · 초록)"; fontname="Noto Sans CJK KR"; fontsize=12; style="rounded,dashed"; color="#8A97A0";
+    rng [label="색 범위 마스크 (inRange)\n파랑 H 100~130, S ≥ 160, V ≥ 60\n초록 H 40~85, S ≥ 120, V ≥ 60"];
+    open [label="열기 연산 5×5\n점 잡음 제거"];
+    blob [label="외곽선 찾기\n→ 가장 큰 덩어리 면적"];
+  }
+
+  cmp [label="더 큰 쪽 면적\n≥ min_area(1500px)?", shape=diamond, fillcolor="#FFF4D6", color="#B58A00"];
+  id12 [label="color_id = 그 색\n1 파랑 · 2 초록", fillcolor="#E2F3E5", color="#2E7D32"];
+  id0 [label="color_id = 0\n(못 찾음)", fillcolor="#EEEEEE"];
+  pub [label="/color_id 발행\n(영상 1장마다 1번)", fillcolor="#E2F3E5", color="#2E7D32"];
+  chg [label="이전 결과와 다름?", shape=diamond, fillcolor="#FFF4D6", color="#B58A00"];
+  log [label="로그: 감지 색 + 덩어리 면적"];
+  show [label="show=true?", shape=diamond, fillcolor="#FFF4D6", color="#B58A00"];
+  win [label="확인 창: ROI 테두리 + color_id 글자"];
+
+  loop [label="다음 영상으로 ↺\n(영상 기다리기로 돌아감)", shape=oval, fillcolor="#DDE8F3"];
+  isaac [label="Isaac (PC A)\n같은 값 연속 수신 → 색 확정 → Pick & Place\n(0은 무시)", shape=note, fillcolor="#EDE7F6", color="#5E35B1"];
+
+  start -> params -> io -> wait;
+  wait -> enc [label=" 영상 도착"];
+  enc -> warn [label=" 아니오"];
+  warn -> loop;
+  enc -> bgr [label=" 예"];
+  bgr -> roi -> hsv -> rng -> open -> blob -> cmp;
+  cmp -> id12 [label=" 예"];
+  cmp -> id0 [label=" 아니오"];
+  id12 -> pub; id0 -> pub;
+  pub -> isaac [style=dashed, color="#5E35B1", label=" ROS2", constraint=false];
+  {rank=same; pub; isaac;}
+  pub -> chg;
+  chg -> log [label=" 예"];
+  chg -> show [label=" 아니오"];
+  log -> show;
+  show -> win [label=" 예"];
+  show -> loop [label=" 아니오"];
+  win -> loop;
+}

@@ -57,7 +57,7 @@ IMG_W, IMG_H = 640, 480
 CUBE_SIZE = 0.0515
 PICK_X, PICK_Y = (0.40, 0.52), (-0.10, 0.10)        # 스폰 영역 (m)
 OBSERVE_XYZ = (0.46, 0.0, 0.42)                      # 관찰 자세 (gripper_center)
-COLORS = {1: ("blue", (0.1, 0.3, 1.0), (0.25, 0.40)),  # id: (이름, RGB, 마커 xy)
+COLORS = {1: ("blue", (0.0, 0.1, 1.0), (0.25, 0.40)),  # id: (이름, RGB, 마커 xy) — 디텍터가 채도 높은 색만 보므로 진하게
           2: ("green", (0.1, 0.8, 0.2), (0.25, -0.40))}
 Z_SAFE, Z_PICK, Z_PLACE = 0.20, 0.05, 0.065
 HOME_DEG = [0, 0, 90, 0, 90, 0]
@@ -301,11 +301,16 @@ world = World(stage_units_in_meters=1.0, physics_dt=1 / 60, rendering_dt=1 / 60)
 task = ColorSortTask(seed=None if SEED < 0 else SEED)
 world.add_task(task)
 world.reset()
-if HEADLESS:
-    from pxr import UsdLux
-    UsdLux.DomeLight.Define(world.stage, "/World/DomeLight").CreateIntensityAttr(1000.0)
-else:
-    omni.kit.commands.execute("SetLightingMenuModeCommand", lighting_mode="Default")
+# 창 모드·창 없는 모드 모두 같은 돔 조명 (GUI 기본 조명은 색이 옅게 나와 디텍터가 못 찾음)
+from pxr import UsdLux  # noqa: E402
+UsdLux.DomeLight.Define(world.stage, "/World/DomeLight").CreateIntensityAttr(1000.0)
+if not HEADLESS:
+    omni.kit.commands.execute("SetLightingMenuModeCommand", lighting_mode="Stage Lights")
+    # 화면 2개: 기본 뷰포트 = 전체 시점, 새 뷰포트 = 손목 카메라 시점 (Window > Viewport > Viewport 2 와 같음)
+    from isaacsim.core.utils.viewports import set_camera_view
+    from omni.kit.viewport.utility import create_viewport_window
+    set_camera_view(eye=[1.3, 0.9, 0.9], target=[0.35, 0.0, 0.1], camera_prim_path="/OmniverseKit_Persp")
+    create_viewport_window("Wrist Camera", width=640, height=480, position_x=1000, position_y=80, camera_path=CAMERA)
 build_camera_graph()
 
 params = task.get_params()

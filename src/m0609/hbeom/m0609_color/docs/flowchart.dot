@@ -1,0 +1,23 @@
+digraph G {
+  graph [rankdir=TB, splines=ortho, nodesep=0.5, ranksep=0.45, pad=0.4, bgcolor="white", fontname="Noto Sans CJK KR"];
+  node  [shape=box, style="rounded,filled", fontname="Noto Sans CJK KR", width=4.6, height=0.85, fixedsize=true, penwidth=1.2];
+  edge  [color="#8A8A8A", penwidth=1.6, arrowsize=0.8];
+
+  // 회색: 입력·출력 / 민트: 처리 / 보라: 색마다
+  n1 [fillcolor="#F1F0EC", color="#A8A59C", label=<<FONT POINT-SIZE="17" COLOR="#3A3A3A">Image 메시지 → BGR</FONT><BR/><FONT POINT-SIZE="12" COLOR="#6B6B6B">to_bgr (cv_bridge 없이 numpy)</FONT>>];
+  n2 [fillcolor="#E6F4EF", color="#7BB8A2", label=<<FONT POINT-SIZE="17" COLOR="#24584A">ROI 자르기 + HSV 변환</FONT><BR/><FONT POINT-SIZE="12" COLOR="#3E7D69">영상 가운데 80% · cvtColor</FONT>>];
+  n3 [fillcolor="#E6F4EF", color="#7BB8A2", label=<<FONT POINT-SIZE="17" COLOR="#24584A">색별 HSV 마스크</FONT><BR/><FONT POINT-SIZE="12" COLOR="#3E7D69">파랑 H 100–130, S ≥ 160 · 초록 H 40–85, S ≥ 120</FONT>>];
+  n4 [fillcolor="#E6F4EF", color="#7BB8A2", label=<<FONT POINT-SIZE="17" COLOR="#24584A">잡음 제거 · 덩어리 찾기</FONT><BR/><FONT POINT-SIZE="12" COLOR="#3E7D69">열기 연산 5×5 → findContours (바깥 외곽선)</FONT>>];
+
+  b [width=3.3, fillcolor="#EEEEFC", color="#9C97DE", label=<<FONT POINT-SIZE="16" COLOR="#3F3899">파랑 최대 덩어리</FONT><BR/><FONT POINT-SIZE="12" COLOR="#5952B8">contourArea 가장 큰 것</FONT>>];
+  g [width=3.3, fillcolor="#EEEEFC", color="#9C97DE", label=<<FONT POINT-SIZE="16" COLOR="#3F3899">초록 최대 덩어리</FONT><BR/><FONT POINT-SIZE="12" COLOR="#5952B8">contourArea 가장 큰 것</FONT>>];
+  {rank=same; b; g;}
+
+  n5 [fillcolor="#EEEEFC", color="#9C97DE", label=<<FONT POINT-SIZE="17" COLOR="#3F3899">면적 비교 · 면적 필터</FONT><BR/><FONT POINT-SIZE="12" COLOR="#5952B8">더 큰 쪽 ≥ 1500 px 이면 그 색</FONT>>];
+  n6 [fillcolor="#F1F0EC", color="#A8A59C", label=<<FONT POINT-SIZE="17" COLOR="#3A3A3A">/color_id 발행 (Int32)</FONT><BR/><FONT POINT-SIZE="12" COLOR="#6B6B6B">1 파랑 · 2 초록 · 후보 없으면 0 (none)</FONT>>];
+
+  n1 -> n2 -> n3 -> n4;
+  n4 -> b; n4 -> g;
+  b -> n5; g -> n5;
+  n5 -> n6;
+}
