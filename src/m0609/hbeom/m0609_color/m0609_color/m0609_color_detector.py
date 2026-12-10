@@ -1,7 +1,7 @@
 """[PC B · ROS2] 손목 카메라 색 감지 노드
 
     구독  /rgb       sensor_msgs/Image (Isaac 손목 D455 컬러, rgb8)
-    발행  /detected_color  std_msgs/Int32    1 = 파랑, 2 = 초록, 0 = 못 찾음
+    발행  /color_id  std_msgs/Int32    1 = 파랑, 2 = 초록, 0 = 못 찾음
 
     방법: HSV 로 바꿔 파랑·초록 범위를 뽑고, 영상 가운데 영역(ROI)에서 가장 큰 덩어리의 색을 고름
           (일반 비전으로 충분한 문제라 AI 모델은 쓰지 않음)
@@ -49,7 +49,7 @@ class ColorDetector(Node):
     def __init__(self):
         super().__init__("m0609_color_detector")
         self.declare_parameter("image_topic", "rgb")
-        self.declare_parameter("result_topic", "detected_color")  # 팀원 Isaac(pick_place_color 노드)이 구독하는 이름
+        self.declare_parameter("result_topic", "color_id")  # 팀원 Isaac(pick_place_color 노드)이 구독하는 이름
         self.declare_parameter("min_area", 1500)     # 덩어리 면적(픽셀)이 이 이상이어야 인정
         self.declare_parameter("roi", 0.8)           # 가운데 몇 % 만 볼지 (가장자리의 마커 무시)
         self.declare_parameter("show", False)
@@ -87,9 +87,6 @@ class ColorDetector(Node):
             vis = bgr.copy()
             h, w = vis.shape[:2]
             cv2.rectangle(vis, (ox, oy), (w - ox, h - oy), (255, 255, 255), 1)
-            if cid:
-                x, y, bw, bh = cv2.boundingRect(blobs[cid])
-                cv2.rectangle(vis, (x + ox, y + oy), (x + ox + bw, y + oy + bh), (0, 0, 255), 2)
             cv2.putText(vis, f"color_id = {cid}", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 2)
             cv2.imshow("m0609_color_detector", vis)
             cv2.waitKey(1)
